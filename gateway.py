@@ -282,10 +282,11 @@ async def execute_agy_command(user_prompt: str, use_continue: bool, status_messa
     protocol = asyncio.StreamReaderProtocol(reader)
     read_transport, _ = await loop.connect_read_pipe(lambda: protocol, os.fdopen(master_fd, 'rb'))
     
-    output_buffer = []
     new_output_buffer = []
     cleaned_buffer = ""
-    skipped_chars = 0
+    # Tracks how many characters of history_prefix we have consumed so far.
+    # While history_pos < len(history_prefix) we are still in the "skip" phase.
+    history_pos = 0
     
     last_update_time = 0.0
     update_interval = 2.0  # seconds
@@ -312,21 +313,35 @@ async def execute_agy_command(user_prompt: str, use_continue: bool, status_messa
                 break
                 
             line = line_bytes.decode('utf-8', errors='ignore')
-            output_buffer.append(line)
             
             cleaned_line = clean_terminal_output(line)
             logger.info(f"[Agent Log] {cleaned_line}")
             
-            cleaned_buffer += cleaned_line + "\n"
-            
-            # Check if we should skip this line (history reprint)
-            if use_continue and skipped_chars < len(history_prefix):
-                if history_prefix.startswith(cleaned_buffer):
-                    skipped_chars = len(cleaned_buffer)
+            # ---------------------------------------------------------------
+            # History prefix filtering: skip lines that are a replay of the
+            # previous session's output saved in history_prefix.
+            #
+            # Strategy: maintain history_pos as a cursor into history_prefix.
+            # For each cleaned line we check whether the slice of history_prefix
+            # starting at history_pos begins with that line (+ newline).
+            # If it matches, advance the cursor and skip the line.
+            # If it doesn't match, stop filtering — everything from here is new.
+            # ---------------------------------------------------------------
+            if use_continue and history_pos < len(history_prefix):
+                # The segment we expect to see next in the history
+                expected_segment = cleaned_line + "\n"
+                remaining_history = history_prefix[history_pos:]
+                if remaining_history.startswith(expected_segment):
+                    history_pos += len(expected_segment)
+                    logger.debug(f"[History Skip] Skipped replayed line ({history_pos}/{len(history_prefix)} chars consumed).")
+                    cleaned_buffer += expected_segment
                     continue
                 else:
-                    # Mismatch or end of prefix: treat as new output
-                    skipped_chars = len(history_prefix)
+                    # This line diverges from saved history — stop skipping.
+                    logger.info(f"[History Skip] Mismatch at pos {history_pos}. Treating remainder as new output.")
+                    history_pos = len(history_prefix)  # disable further skipping
+            
+            cleaned_buffer += cleaned_line + "\n"
             
             # This is new output
             new_output_buffer.append(line)
@@ -400,7 +415,7 @@ async def run_agent_task_wrapper(update: Update, context: ContextTypes.DEFAULT_T
     status_message = None
     try:
         # --- 1. Subcommand Routing (/git, /openspec, /models, etc.) ---
-        if user_prompt.startswith("/") and not user_prompt.startswith("/start") and not user_prompt.startswith("/prompt"):
+        if user_prompt.startswith("/") and any(user_prompt.startswith(f"/{bin_name}") for bin_name in ["git", "openspec", "agy"]):
             raw_cmd = user_prompt[1:].strip()
             try:
                 tokens = shlex.split(raw_cmd)
