@@ -488,10 +488,14 @@ async def prompt_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     # Extract prompt
-    if context.args:
-        user_prompt = " ".join(context.args)
-    elif update.message and update.message.text:
-        user_prompt = update.message.text
+    if update.message and update.message.text:
+        text = update.message.text.strip()
+        if text.startswith("/prompt"):
+            user_prompt = " ".join(context.args) if context.args else ""
+        elif text.startswith("/start"):
+            user_prompt = ""
+        else:
+            user_prompt = text
     else:
         user_prompt = ""
 
@@ -555,7 +559,9 @@ async def post_init(application: Application) -> None:
     """Register commands with Telegram to enable UI autocomplete suggestions."""
     commands = [
         BotCommand("start", "Displays welcome instructions and status"),
-        BotCommand("prompt", "Runs the Antigravity agent loop on the codebase (optional command)"),
+        BotCommand("prompt", "Runs the Antigravity agent loop on the codebase (e.g. /prompt write tests)"),
+        BotCommand("git", "Runs a git subcommand in the workspace (e.g. /git status)"),
+        BotCommand("openspec", "Runs an openspec subcommand in the workspace (e.g. /openspec list)"),
     ]
     try:
         await application.bot.set_my_commands(commands)
