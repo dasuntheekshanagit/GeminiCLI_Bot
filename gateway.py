@@ -195,8 +195,32 @@ async def ask_telegram_user_for_approval(update: Update, context: ContextTypes.D
     return decision
 
 async def execute_agy_command(user_prompt: str, use_continue: bool, status_message, update: Update, context: ContextTypes.DEFAULT_TYPE) -> tuple[int, str]:
-    """Runs agy command inside a PTY and reads stdout stream line by line, intercepting approvals."""
+    """Runs agy command inside a PTY and reads stdout stream line by line, intercepting approvals and filtering history."""
     import time
+    import hashlib
+    
+    # Calculate workspace hash and cache filename
+    workspace_hash = hashlib.md5(WORKSPACE_PATH.encode("utf-8")).hexdigest()
+    history_file = f".gateway_history_{workspace_hash}.txt"
+    
+    history_prefix = ""
+    if use_continue:
+        if os.path.exists(history_file):
+            try:
+                with open(history_file, "r", encoding="utf-8") as f:
+                    history_prefix = f.read()
+                logger.info(f"Loaded workspace history cache from {history_file} ({len(history_prefix)} chars).")
+            except Exception as e:
+                logger.error(f"Failed to read history cache file: {e}")
+    else:
+        # Fresh session: clear previous history cache
+        if os.path.exists(history_file):
+            try:
+                os.remove(history_file)
+                logger.info(f"Cleared history cache file {history_file} for new session.")
+            except Exception as e:
+                logger.error(f"Failed to delete history cache file: {e}")
+
     master_fd, slave_fd = pty.openpty()
     
     cmd = ["agy"]
@@ -220,6 +244,10 @@ async def execute_agy_command(user_prompt: str, use_continue: bool, status_messa
     read_transport, _ = await loop.connect_read_pipe(lambda: protocol, os.fdopen(master_fd, 'rb'))
     
     output_buffer = []
+    new_output_buffer = []
+    cleaned_buffer = ""
+    skipped_chars = 0
+    
     last_update_time = 0.0
     update_interval = 2.0  # seconds
     
@@ -250,12 +278,26 @@ async def execute_agy_command(user_prompt: str, use_continue: bool, status_messa
             cleaned_line = clean_terminal_output(line)
             logger.info(f"[Agent Log] {cleaned_line}")
             
+            cleaned_buffer += cleaned_line + "\n"
+            
+            # Check if we should skip this line (history reprint)
+            if use_continue and skipped_chars < len(history_prefix):
+                if history_prefix.startswith(cleaned_buffer):
+                    skipped_chars = len(cleaned_buffer)
+                    continue
+                else:
+                    # Mismatch or end of prefix: treat as new output
+                    skipped_chars = len(history_prefix)
+            
+            # This is new output
+            new_output_buffer.append(line)
+            
             # Detect permission request: e.g. "? Approve command... (Y/n)"
             if "?" in cleaned_line and ("(Y/n)" in cleaned_line or "(y/N)" in cleaned_line or "Y/n" in cleaned_line or "Proceed with" in cleaned_line):
                 logger.info(f"Permission prompt intercepted: {cleaned_line}")
                 
                 # Show live progress logs immediately before posting inline keyboard
-                await update_status_msg("".join(output_buffer[:-1]), force=True)
+                await update_status_msg("".join(new_output_buffer[:-1]), force=True)
                 
                 # Ask Telegram user
                 decision = await ask_telegram_user_for_approval(update, context, cleaned_line)
@@ -265,7 +307,7 @@ async def execute_agy_command(user_prompt: str, use_continue: bool, status_messa
                 os.write(master_fd, response_bytes)
             else:
                 # Stream the latest logs to Telegram (throttled)
-                await update_status_msg("".join(output_buffer))
+                await update_status_msg("".join(new_output_buffer))
                 
     except asyncio.TimeoutError:
         logger.warning("Stream reader read timeout.")
@@ -301,8 +343,17 @@ async def execute_agy_command(user_prompt: str, use_continue: bool, status_messa
     stderr_bytes = await process.stderr.read()
     stderr_str = stderr_bytes.decode("utf-8", errors="ignore")
     
-    full_output = "".join(output_buffer) + "\n" + stderr_str
-    return process.returncode, full_output
+    # Save the updated history cache file on successful execution
+    if process.returncode == 0:
+        try:
+            with open(history_file, "w", encoding="utf-8") as f:
+                f.write(cleaned_buffer)
+            logger.info(f"Updated workspace history cache in {history_file} ({len(cleaned_buffer)} chars).")
+        except Exception as e:
+            logger.error(f"Failed to write history cache file: {e}")
+
+    new_output = "".join(new_output_buffer) + "\n" + stderr_str
+    return process.returncode, new_output
 
 async def run_agent_task_wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE, user_prompt: str):
     """Executes the agent task or routed subcommand in the background."""
