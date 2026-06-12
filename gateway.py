@@ -50,6 +50,41 @@ active_approval_future = None
 # Global variable to track the active running agent task
 active_agent_task = None
 
+def is_openspec_initialized() -> bool:
+    """Checks if OpenSpec is initialized in the active workspace path."""
+    return (
+        os.path.exists(os.path.join(WORKSPACE_PATH, "openspec")) or
+        os.path.exists(os.path.join(WORKSPACE_PATH, ".openspec.yaml"))
+    )
+
+async def update_bot_commands(bot) -> None:
+    """Dynamically updates the bot command autocomplete menu based on workspace configuration."""
+    from telegram import BotCommand
+    commands = [
+        BotCommand("start", "Displays welcome instructions and status"),
+        BotCommand("stop", "Cancels the currently running agent task"),
+        BotCommand("git_status", "Runs 'git status' in the workspace"),
+        BotCommand("git_diff", "Runs 'git diff' in the workspace"),
+        BotCommand("git_log", "Runs 'git log -n 5' in the workspace"),
+    ]
+    
+    if is_openspec_initialized():
+        commands.extend([
+            BotCommand("openspec_list", "Runs 'openspec list' in the workspace"),
+            BotCommand("openspec_status", "Runs 'openspec status' in the workspace"),
+        ])
+        logger.info("OpenSpec is initialized. Registered openspec_list and openspec_status autocomplete commands.")
+    else:
+        commands.extend([
+            BotCommand("openspec_init", "Runs 'openspec init' to initialize the workspace"),
+        ])
+        logger.info("OpenSpec is NOT initialized. Registered openspec_init autocomplete command.")
+        
+    try:
+        await bot.set_my_commands(commands)
+    except Exception as e:
+        logger.error(f"Failed to update command autocompletes: {e}")
+
 def is_authorized(user_id: int) -> bool:
     """Check if the given Telegram user ID is whitelisted."""
     return user_id in ALLOWED_USER_IDS
@@ -137,13 +172,17 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "👋 *Welcome to the Antigravity Telegram Gateway!*\n\n"
         f"Target Workspace: `{WORKSPACE_PATH}`\n\n"
         "You are authorized to execute tasks in this workspace using your local `agy` authenticated context.\n\n"
-        "*Usage:*\n"
-        "• Simply type your prompt task directly as a chat message to run the agent.\n"
-        "• Send `/git <command>` (e.g. `/git status`) to run git subprocesses.\n"
-        "• Send `/openspec <command>` (e.g. `/openspec list`) to run openspec subprocesses.\n\n"
-        "*Commands (Optional):*\n"
-        "• `/start` - Displays this welcome instructions message.\n"
-        "• `/prompt <your prompt>` - Explicitly triggers the agent via command syntax."
+        "🤖 *Usage:*\n"
+        "• *Direct Chat (Recommended)*: Simply type your task directly as a normal chat message (e.g., `create a simple web page`) to run the agent.\n"
+        "• *Menu Autocomplete*: Tap the `/` button to view available shortcuts for common Git and OpenSpec commands (like `/git_status` or `/openspec_list`).\n"
+        "• *Subcommands with Args*: You can type manual subcommands, for example `/git checkout -b develop` or `/openspec explore my-change`.\n\n"
+        "📋 *Tap-to-Copy Shortcuts*:\n"
+        "Tap any monospace command below to copy it, then paste and edit it:\n"
+        "• `/openspec show change-name`\n"
+        "• `/openspec explore change-name`\n"
+        "• `/openspec new change change-name --description \"desc\"`\n\n"
+        "🛑 *Cancellation*:\n"
+        "• Send `/stop` or `stop` at any time to immediately cancel the running agent task."
     )
     await safe_reply(update, welcome_text, parse_mode="Markdown")
 
@@ -475,6 +514,11 @@ async def run_agent_task_wrapper(update: Update, context: ContextTypes.DEFAULT_T
                 pass
     finally:
         active_agent_task = None
+        # Dynamically refresh the slash command autocompletes based on current workspace state
+        try:
+            await update_bot_commands(context.bot)
+        except Exception as e:
+            logger.error(f"Failed to refresh autocomplete commands: {e}")
 
 async def prompt_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handles parsing prompts, check whitelist, manage task cancellation or active queue."""
@@ -498,6 +542,20 @@ async def prompt_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             user_prompt = text
     else:
         user_prompt = ""
+
+    # Map command shortcuts to their CLI equivalents
+    shortcut_map = {
+        "/git_status": "/git status",
+        "/git_diff": "/git diff",
+        "/git_log": "/git log -n 5",
+        "/openspec_list": "/openspec list",
+        "/openspec_status": "/openspec status",
+        "/openspec_init": "/openspec init",
+    }
+    
+    if user_prompt in shortcut_map:
+        logger.info(f"Mapping shortcut command {user_prompt} to {shortcut_map[user_prompt]}")
+        user_prompt = shortcut_map[user_prompt]
 
     if not user_prompt:
         await safe_reply(
@@ -557,17 +615,7 @@ async def button_click_callback(update: Update, context: ContextTypes.DEFAULT_TY
 
 async def post_init(application: Application) -> None:
     """Register commands with Telegram to enable UI autocomplete suggestions."""
-    commands = [
-        BotCommand("start", "Displays welcome instructions and status"),
-        BotCommand("prompt", "Runs the Antigravity agent loop on the codebase (e.g. /prompt write tests)"),
-        BotCommand("git", "Runs a git subcommand in the workspace (e.g. /git status)"),
-        BotCommand("openspec", "Runs an openspec subcommand in the workspace (e.g. /openspec list)"),
-    ]
-    try:
-        await application.bot.set_my_commands(commands)
-        logger.info("Successfully registered slash commands autocomplete with Telegram.")
-    except Exception as e:
-        logger.error(f"Failed to register slash commands with Telegram: {e}")
+    await update_bot_commands(application.bot)
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Global error handler logging exceptions and informing the user."""
