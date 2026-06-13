@@ -364,7 +364,9 @@ async def execute_agy_command(user_prompt: str, use_continue: bool, status_messa
                 await update_status_msg("".join(new_output_buffer))
                 
     except asyncio.TimeoutError:
-        logger.warning("Stream reader read timeout.")
+        logger.warning("Stream reader read timeout — PTY produced no output for 300 seconds.")
+        # Signal a timeout back to the caller with a distinct return code
+        return -2, "⏱ *Agent Timed Out.* The agent subprocess produced no output for 5 minutes and was terminated. This usually means the task finished silently or the process froze.\n\nYou can send a new message to start a fresh task."
     except OSError as e:
         # Errno 5 (Input/output error) is expected when the PTY closes normally
         if e.errno == 5:
@@ -484,12 +486,23 @@ async def run_agent_task_wrapper(update: Update, context: ContextTypes.DEFAULT_T
 
         cleaned_result = clean_terminal_output(result_text)
         logger.info(f"Task execution finished with return code: {returncode}")
+
+        # Handle explicit timeout sentinel from execute_agy_command
+        if returncode == -2:
+            # result_text already contains a user-friendly timeout message
+            timeout_msg = result_text if result_text.strip() else "⏱ *Agent timed out.* No output received for 5 minutes."
+            await safe_edit(status_message, timeout_msg, parse_mode="Markdown")
+            return
         
         if returncode != 0:
             cleaned_result = (
                 f"❌ *CLI Command Execution Failed (Exit Code: {returncode})*\n\n"
                 f"*Output:*\n\n{cleaned_result}"
             )
+
+        # Guard against empty output (e.g. agent produced no new output, all was history)
+        if not cleaned_result.strip():
+            cleaned_result = "✅ *Task completed.* (No output was produced.)"
 
         # Send response, chunked if necessary to bypass Telegram limits
         chunks = chunk_text(cleaned_result)
@@ -594,14 +607,19 @@ async def prompt_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     # Check if a task is already running
-    if active_agent_task is not None and not active_agent_task.done():
-        await safe_reply(
-            update,
-            "⚠️ *Bot is busy.* A task is currently running in this workspace.\n"
-            "Please wait for it to complete, or cancel it using `/stop` or `stop`.",
-            parse_mode="Markdown"
-        )
-        return
+    # Also clear stale done tasks (edge case: task ended without clearing the global)
+    if active_agent_task is not None:
+        if active_agent_task.done():
+            logger.warning("Stale active_agent_task detected (done but not cleared). Resetting.")
+            active_agent_task = None
+        else:
+            await safe_reply(
+                update,
+                "⚠️ *Bot is busy.* A task is currently running in this workspace.\n"
+                "Please wait for it to complete, or cancel it using `/stop` or `stop`.",
+                parse_mode="Markdown"
+            )
+            return
 
     # Spawn the task in the background
     active_agent_task = asyncio.create_task(run_agent_task_wrapper(update, context, user_prompt))
