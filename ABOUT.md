@@ -57,7 +57,6 @@ The `agy` CLI is a powerful local AI coding agent, but it requires a terminal se
 
 This project is **open source** and free to use under the MIT License.
 
-**Developed by:** mrdfox  
-**Contact:** [dasun.theekshana.git@gmail.com](mailto:dasun.theekshana.git@gmail.com)
+**Developed by:** [mrdfox aka dasun theekshana](https://github.com/dasuntheekshanagit)
 
 Contributions, issues, and pull requests are welcome!

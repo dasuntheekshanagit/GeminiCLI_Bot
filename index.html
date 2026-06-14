@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antigravity Telegram Gateway</title>
+    <meta name="description" content="Control your local Google Antigravity (agy) AI coding agent remotely via Telegram — from any device, anywhere.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(22, 28, 45, 0.4);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --primary: #4f46e5;
+            --primary-glow: rgba(79, 70, 229, 0.4);
+            --accent: #06b6d4;
+            --accent-glow: rgba(6, 182, 212, 0.3);
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --terminal-bg: #0d1117;
+            --success: #10b981;
+            --warning: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.6;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(79, 70, 229, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(6, 182, 212, 0.1) 0%, transparent 40%);
+            background-attachment: fixed;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+
+        a:hover {
+            color: var(--text-main);
+        }
+
+        /* Container Layout */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+        }
+
+        /* Header Navigation */
+        header {
+            padding: 1.5rem 0;
+            border-bottom: 1px solid var(--border-color);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background-color: rgba(11, 15, 25, 0.7);
+        }
+
+        header .nav-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header .logo {
+            font-weight: 800;
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, #a78bfa, #22d3ee);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        header .github-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 0.5rem 1.2rem;
+            border-radius: 9999px;
+            border: 1px solid var(--border-color);
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        header .github-link:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--accent);
+            box-shadow: 0 0 15px var(--accent-glow);
+            transform: translateY(-2px);
+        }
+
+        /* Hero Section */
+        .hero {
+            padding: 6rem 0 4rem;
+            text-align: center;
+            position: relative;
+        }
+
+        .hero h1 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            line-height: 1.2;
+            margin-bottom: 1.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        .hero h1 span {
+            background: linear-gradient(135deg, #a78bfa 30%, #22d3ee 90%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero p {
+            font-size: 1.25rem;
+            color: var(--text-muted);
+            max-width: 700px;
+            margin: 0 auto 3rem;
+        }
+
+        /* Live Terminal Simulation */
+        .interactive-section {
+            margin: 2rem auto 6rem;
+            max-width: 900px;
+            perspective: 1000px;
+        }
+
+        .terminal-window {
+            background: var(--terminal-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 40px rgba(79, 70, 229, 0.1);
+            overflow: hidden;
+            text-align: left;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+        }
+
+        .terminal-header {
+            background: #161b22;
+            padding: 0.75rem 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .terminal-buttons {
+            display: flex;
+            gap: 6px;
+        }
+
+        .terminal-button {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .btn-red { background-color: #ff5f56; }
+        .btn-yellow { background-color: #ffbd2e; }
+        .btn-green { background-color: #27c93f; }
+
+        .terminal-title {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        .terminal-body {
+            padding: 1.5rem;
+            min-height: 320px;
+            max-height: 450px;
+            overflow-y: auto;
+            color: #c9d1d9;
+        }
+
+        .term-line {
+            margin-bottom: 0.8rem;
+            opacity: 0;
+            transform: translateY(5px);
+            animation: fadeInUp 0.4s forwards;
+        }
+
+        .term-user {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .term-agent {
+            color: #a78bfa;
+            font-weight: 600;
+        }
+
+        .term-system {
+            color: var(--text-muted);
+        }
+
+        .term-success {
+            color: var(--success);
+        }
+
+        .approval-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px dashed rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            padding: 1rem;
+            margin: 0.5rem 0;
+        }
+
+        .approval-buttons {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .app-btn {
+            padding: 0.25rem 0.75rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            border: none;
+            font-weight: bold;
+        }
+
+        .app-btn-yes {
+            background-color: var(--success);
+            color: #fff;
+        }
+
+        .app-btn-no {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+        }
+
+        /* Features/Grid Section */
+        .features-section {
+            padding: 4rem 0;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 4rem;
+        }
+
+        .section-header h2 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 1rem;
+        }
+
+        .section-header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+        }
+
+        .feature-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 2.5rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(8px);
+        }
+
+        .feature-card:hover {
+            transform: translateY(-8px);
+            border-color: rgba(79, 70, 229, 0.4);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3), 0 0 25px rgba(79, 70, 229, 0.1);
+        }
+
+        .feature-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .feature-card h3 {
+            font-size: 1.4rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+
+        .feature-card p {
+            color: var(--text-muted);
+        }
+
+        /* Tabs Section */
+        .setup-section {
+            padding: 6rem 0;
+        }
+
+        .tabs-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .tabs-header {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1rem;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0.5rem 1.5rem;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+        }
+
+        .tab-btn.active {
+            color: #fff;
+            background: var(--primary);
+            box-shadow: 0 0 20px var(--primary-glow);
+        }
+
+        .tab-content {
+            display: none;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 2.5rem;
+            animation: fadeIn 0.3s ease forwards;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .tab-content h3 {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .code-block {
+            background: var(--terminal-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+            color: #e6edf3;
+            margin-bottom: 1.5rem;
+            overflow-x: auto;
+            position: relative;
+        }
+
+        .code-block pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .tab-content ol, .tab-content ul {
+            padding-left: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .tab-content li {
+            margin-bottom: 0.75rem;
+        }
+
+        /* Footer */
+        footer {
+            border-top: 1px solid var(--border-color);
+            padding: 3rem 0;
+            text-align: center;
+            background-color: rgba(11, 15, 25, 0.9);
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        footer .credits {
+            margin-bottom: 1rem;
+        }
+
+        footer .credits strong {
+            color: var(--text-main);
+        }
+
+        footer .github-profile {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        footer .github-profile:hover {
+            text-decoration: underline;
+        }
+
+        /* Animations */
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .hero h1 { font-size: 2.5rem; }
+            .hero p { font-size: 1.1rem; }
+            .tabs-header { flex-direction: column; gap: 0.5rem; align-items: stretch; }
+            .tab-btn { text-align: center; }
+            .feature-card { padding: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation Header -->
+    <header>
+        <div class="container nav-container">
+            <div class="logo">
+                ✨ Antigravity TG Gateway
+            </div>
+            <a href="https://github.com/dasuntheekshanagit/GeminiCLI_Bot" target="_blank" class="github-link">
+                <svg height="18" width="18" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path>
+                </svg>
+                GitHub
+            </a>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <h1>Control <span>Antigravity</span> Remotely via Telegram</h1>
+            <p>A lightweight, daemon-based gateway bridging Google's local Antigravity (agy) AI coding agent to Telegram, streaming live updates, and giving you mobile inline approvals.</p>
+            
+            <!-- Live Terminal Interactive Demo -->
+            <div class="interactive-section">
+                <div class="terminal-window">
+                    <div class="terminal-header">
+                        <div class="terminal-buttons">
+                            <span class="terminal-button btn-red"></span>
+                            <span class="terminal-button btn-yellow"></span>
+                            <span class="terminal-button btn-green"></span>
+                        </div>
+                        <div class="terminal-title">telegram_agent_stream.sh</div>
+                        <div></div>
+                    </div>
+                    <div class="terminal-body" id="demo-terminal">
+                        <!-- Terminal lines dynamically injected by JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Problems & Solutions Section -->
+    <section class="container features-section">
+        <div class="section-header">
+            <h2>The Problems It Solves</h2>
+            <p>Empowering local AI coding loops with freedom and safety.</p>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">🔒</div>
+                <h3>Secure Remote Access</h3>
+                <p>No SSH setups or remote port forwarding required. Control the agent safely through a secure whitelisted Telegram session from anywhere.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">💸</div>
+                <h3>Zero API Cost</h3>
+                <p>Leverage your local authenticated browser/CLI sessions. Run complex developer workflows without needing expensive personal API keys.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📲</div>
+                <h3>Mobile Interactive Approvals</h3>
+                <p>Get instant Approve/Deny prompts right in your Telegram application when the agent tries to execute shell commands or write files.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Setup Tabbed Wizard -->
+    <section class="setup-section">
+        <div class="container">
+            <div class="section-header">
+                <h2>Quick Onboarding & Setup</h2>
+                <p>Configure and host the gateway daemon on your machine in minutes.</p>
+            </div>
+            
+            <div class="tabs-container">
+                <div class="tabs-header">
+                    <button class="tab-btn active" onclick="switchTab(event, 'tab-install')">1. Dependencies</button>
+                    <button class="tab-btn" onclick="switchTab(event, 'tab-bot')">2. Bot Setup</button>
+                    <button class="tab-btn" onclick="switchTab(event, 'tab-config')">3. Config</button>
+                    <button class="tab-btn" onclick="switchTab(event, 'tab-run')">4. Run Daemon</button>
+                </div>
+
+                <div id="tab-install" class="tab-content active">
+                    <h3>Initialize Environment</h3>
+                    <p>Create a python virtual environment and download the required modules:</p>
+                    <div class="code-block">
+                        <pre>python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt</pre>
+                    </div>
+                </div>
+
+                <div id="tab-bot" class="tab-content">
+                    <h3>Get Telegram Bot Keys</h3>
+                    <ol>
+                        <li>Message <strong>@BotFather</strong> on Telegram.</li>
+                        <li>Send <code>/newbot</code> command and specify your bot name and username to receive your <strong>HTTP API Token</strong>.</li>
+                        <li>Message <strong>@userinfobot</strong> to obtain your numeric <strong>Telegram User ID</strong> (for whitelisting authorization).</li>
+                    </ol>
+                </div>
+
+                <div id="tab-config" class="tab-content">
+                    <h3>Configure local environment</h3>
+                    <p>Create a <code>.env.local</code> configuration file in the project directory:</p>
+                    <div class="code-block">
+                        <pre># Telegram bot token from @BotFather
+TELEGRAM_TOKEN=123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ
+
+# Comma-separated whitelisted Telegram user IDs
+ALLOWED_USER_IDS=987654321
+
+# Local directory absolute path where agy should run
+WORKSPACE_PATH=/home/dasun/Projects/my-app</pre>
+                    </div>
+                </div>
+
+                <div id="tab-run" class="tab-content">
+                    <h3>Start the Gateway Daemon</h3>
+                    <p>Run the gateway directly inside your activated environment:</p>
+                    <div class="code-block">
+                        <pre>python3 gateway.py</pre>
+                    </div>
+                    <p>To run persistently in the background using tmux or screen:</p>
+                    <div class="code-block">
+                        <pre>tmux new -s agy-gateway "source .venv/bin/activate && python3 gateway.py"</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <div class="credits">
+                Designed & Developed by <strong>mrdfox aka dasun theekshana</strong>
+            </div>
+            <div>
+                <a href="https://github.com/dasuntheekshanagit" target="_blank" class="github-profile">
+                    GitHub: @dasuntheekshanagit
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Terminal Animation and Tab Scripts -->
+    <script>
+        // Tab switching
+        function switchTab(evt, tabId) {
+            const tabContents = document.getElementsByClassName("tab-content");
+            for (let i = 0; i < tabContents.length; i++) {
+                tabContents[i].classList.remove("active");
+            }
+            const tabButtons = document.getElementsByClassName("tab-btn");
+            for (let i = 0; i < tabButtons.length; i++) {
+                tabButtons[i].classList.remove("active");
+            }
+            document.getElementById(tabId).classList.add("active");
+            evt.currentTarget.classList.add("active");
+        }
+
+        // Terminal text streams simulation
+        const terminalLogs = [
+            { type: 'system', text: 'Initializing Antigravity Telegram Gateway...' },
+            { type: 'system', text: 'Connection to Telegram Bot API: ACTIVE.' },
+            { type: 'user', text: '[Telegram User]: add a dark mode toggle to the login page' },
+            { type: 'agent', text: '[Agent]: Initiating Task: add a dark mode toggle...' },
+            { type: 'agent', text: '[Agent]: Inspecting login.html codebase' },
+            { type: 'agent', text: '[Agent]: Requesting execution permission for shell command:' },
+            { type: 'approval', text: 'Command: grep -rn "login-form" src/' },
+            { type: 'system', text: 'Waiting for remote permission confirmation...' },
+            { type: 'confirm', text: 'User confirmed: APPROVED ✅' },
+            { type: 'agent', text: '[Agent]: Writing dark mode styles to login.html...' },
+            { type: 'success', text: '✓ Successfully added class toggles. Running test build...' },
+            { type: 'success', text: 'Gateway Run Complete. Live response sent.' }
+        ];
+
+        const terminalElement = document.getElementById("demo-terminal");
+        let lineIdx = 0;
+
+        function renderTerminalLine() {
+            if (lineIdx >= terminalLogs.length) {
+                // reset loop
+                setTimeout(() => {
+                    terminalElement.innerHTML = '';
+                    lineIdx = 0;
+                    renderTerminalLine();
+                }, 4000);
+                return;
+            }
+
+            const item = terminalLogs[lineIdx];
+            const div = document.createElement("div");
+            div.className = "term-line";
+
+            if (item.type === 'user') {
+                div.innerHTML = `<span class="term-user">${item.text}</span>`;
+            } else if (item.type === 'agent') {
+                div.innerHTML = `<span class="term-agent">${item.text}</span>`;
+            } else if (item.type === 'system') {
+                div.innerHTML = `<span class="term-system">${item.text}</span>`;
+            } else if (item.type === 'success') {
+                div.innerHTML = `<span class="term-success">${item.text}</span>`;
+            } else if (item.type === 'approval') {
+                div.innerHTML = `
+                    <div class="approval-card">
+                        <div>${item.text}</div>
+                        <div class="approval-buttons">
+                            <button class="app-btn app-btn-yes">Approve</button>
+                            <button class="app-btn app-btn-no">Deny</button>
+                        </div>
+                    </div>`;
+            } else if (item.type === 'confirm') {
+                div.innerHTML = `<span class="term-success" style="font-weight:bold">${item.text}</span>`;
+            }
+
+            terminalElement.appendChild(div);
+            terminalElement.scrollTop = terminalElement.scrollHeight;
+            lineIdx++;
+
+            setTimeout(renderTerminalLine, item.type === 'approval' ? 2200 : (item.type === 'confirm' ? 1800 : 1200));
+        }
+
+        // Start animation
+        renderTerminalLine();
+    </script>
+</body>
+</html>

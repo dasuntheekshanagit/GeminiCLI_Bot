@@ -119,5 +119,4 @@ Contributions, issues, and pull requests are welcome!
 
 MIT License — free to use and modify.
 
-**Developed by:** mrdfox  
-**Contact:** [dasun.theekshana.git@gmail.com](mailto:dasun.theekshana.git@gmail.com)
+**Developed by:** [mrdfox aka dasun theekshana](https://github.com/dasuntheekshanagit)
